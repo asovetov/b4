@@ -143,12 +143,14 @@ func (m *Monitor) monitorLoop() {
 	defer ticker.Stop()
 
 	m.snapshotRoutingIfaces(m.cfgPtr.Load())
+	config.WarnIPv6AdvertisedWithoutUplink()
 
 	for {
 		select {
 		case <-m.stop:
 			return
 		case <-ticker.C:
+			config.WarnIPv6AdvertisedWithoutUplink()
 			m.tickFn(false)
 		case <-m.kick:
 			if !m.settleKicks() {

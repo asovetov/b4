@@ -1115,8 +1115,29 @@ func collectKernelModules(cfg *config.Config) DiagKernel {
 	listener, _ := nfq.DNSQueryCopyStats()
 	result.Capabilities = append(result.Capabilities, dnsQueryCapabilities(dnsQueries, listener)...)
 	markKeeneticHints(result.Capabilities, tables.KeeneticOS())
+	result.Capabilities = append(result.Capabilities, ipv6UplinkRow())
 
 	return result
+}
+
+// ipv6UplinkRow reports the one IPv6 misconfiguration that is invisible from
+// the router and obvious from an iPhone: addresses are handed out, but nothing
+// routes them. Apple devices cache that verdict as "No Internet Connection"
+// until the network is reconnected, so the user blames Wi-Fi, not IPv6.
+func ipv6UplinkRow() DiagCapability {
+	c := DiagCapability{Name: "ipv6_uplink"}
+	if config.IPv6AdvertisedWithoutUplink() {
+		c.Available = false
+		c.Detail = "IPv6 addresses are advertised on the LAN, but this host has no IPv6 default route: devices get IPv6 addresses and AAAA answers that lead nowhere. Apple devices (iPhone, iPad, Mac) mark such a Wi-Fi network as \"No Internet Connection\" and keep that verdict until the network is reconnected, so it looks like a flapping link. Disable IPv6 on the LAN while there is no IPv6 uplink, or fix the uplink."
+		return c
+	}
+	c.Available = true
+	if config.HostHasLANIPv6() {
+		c.Detail = "IPv6 is configured on the LAN and this host has an IPv6 default route, so addresses handed to devices reach the internet"
+	} else {
+		c.Detail = "No IPv6 addresses on the LAN: devices stay on IPv4, and Apple connectivity checks have no IPv6 path to fail on"
+	}
+	return c
 }
 
 const keeneticNetfilterHint = "keenetic_netfilter"
